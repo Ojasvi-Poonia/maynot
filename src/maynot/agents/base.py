@@ -72,7 +72,13 @@ class _UnimplementedEvaluator:
 
 def default_evaluators() -> dict[AgentName, AgentEvaluator]:
     """Return the built-in evaluator mapping for all supported agents."""
-    return {agent: _UnimplementedEvaluator(agent) for agent in ALL_AGENTS}
+    from maynot.agents.claude import ClaudeEvaluator
+
+    evaluators: dict[AgentName, AgentEvaluator] = {
+        agent: _UnimplementedEvaluator(agent) for agent in ALL_AGENTS
+    }
+    evaluators["claude"] = ClaudeEvaluator()
+    return evaluators
 
 
 def resolve_agents(
