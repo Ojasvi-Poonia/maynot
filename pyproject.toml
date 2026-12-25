@@ -1,0 +1,104 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "maynot"
+version = "0.1.0"
+description = "Verify that what your AI coding agents may not do is actually blocked across Claude Code, Codex, and Gemini CLI."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+authors = [
+    { name = "Ojasvi Poonia", email = "i.ojasvipoonia@gmail.com" },
+]
+keywords = [
+    "ai-agents",
+    "claude-code",
+    "codex",
+    "gemini-cli",
+    "permissions",
+    "security",
+    "ci",
+    "sarif",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Security",
+    "Topic :: Software Development :: Quality Assurance",
+    "Typing :: Typed",
+]
+# Intentionally zero runtime dependencies: Python 3.11+ stdlib (tomllib, ast,
+# json, pathlib, shlex, subprocess, re) covers all parsing, evaluation, and
+# formatting with minimal supply-chain surface.
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/Ojasvi-Poonia/maynot"
+Repository = "https://github.com/Ojasvi-Poonia/maynot"
+Issues = "https://github.com/Ojasvi-Poonia/maynot/issues"
+
+[project.scripts]
+maynot = "maynot.cli:main"
+
+[dependency-groups]
+dev = [
+    "mypy>=1.14.0",
+    "pytest>=8.3.0",
+    "ruff>=0.9.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/maynot"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "W",
+    "F",
+    "I",
+    "B",
+    "UP",
+    "SIM",
+    "RUF",
+    "S",
+]
+ignore = [
+    "S101",  # Allow assert in tests (also overridden per-file)
+    "S603",  # Explicit argv subprocess calls (codex execpolicy check) without shell=True
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "S105", "S106", "S108"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unreachable = true
+warn_unused_ignores = true
+disallow_any_generics = true
+disallow_untyped_defs = true
+no_implicit_optional = true
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "codex_native: tests that invoke the locally installed codex CLI binary",
+]
