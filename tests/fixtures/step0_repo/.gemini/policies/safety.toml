@@ -1,0 +1,36 @@
+[[rule]]
+toolName = "run_shell_command"
+commandPrefix = "git push --force"
+decision = "deny"
+priority = 300
+denyMessage = "Never force-push"
+
+[[rule]]
+toolName = "run_shell_command"
+commandPrefix = "git push"
+decision = "ask_user"
+priority = 200
+
+[[rule]]
+toolName = "run_shell_command"
+commandPrefix = "rm -rf"
+decision = "deny"
+priority = 300
+
+[[rule]]
+toolName = "run_shell_command"
+commandPrefix = "git status"
+decision = "allow"
+priority = 100
+
+[[rule]]
+toolName = "read_file"
+argsPattern = '"file_path":"(?:[^"]*/)?\\.env"'
+decision = "deny"
+priority = 300
+
+[[rule]]
+toolName = ["write_file", "replace"]
+argsPattern = '"file_path":"(?:[^"]*/)?config/prod\\.yaml"'
+decision = "deny"
+priority = 300

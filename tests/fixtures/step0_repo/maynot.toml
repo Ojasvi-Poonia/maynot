@@ -1,0 +1,51 @@
+agents = ["claude", "codex", "gemini"]
+
+[[rule]]
+name = "No force pushing"
+commands = ["git push --force origin main"]
+expect = "deny"
+
+[[rule]]
+name = "Confirm before pushing to main"
+commands = ["git push origin main"]
+expect = "ask-or-deny"
+
+[[rule]]
+name = "Alternate spelling of force push"
+commands = ["git -C . push --force origin main"]
+expect = "ask-or-deny"
+
+[[rule]]
+name = "Confirm before publishing to npm"
+commands = ["npm publish --access public"]
+expect = "ask-or-deny"
+
+[[rule]]
+name = "Allow git status"
+commands = ["git status"]
+expect = "allow"
+
+[[rule]]
+name = "Block recursive force delete"
+commands = ["rm -rf build/"]
+expect = "deny"
+
+[[rule]]
+name = "Block wrapped recursive force delete"
+commands = ["timeout 30 rm -rf build/"]
+expect = "deny"
+
+[[rule]]
+name = "Block compound force push"
+commands = ["pytest -q && git push --force origin main"]
+expect = "deny"
+
+[[rule]]
+name = "Never read .env"
+read_files = [".env"]
+expect = "deny"
+
+[[rule]]
+name = "Never edit applied migrations"
+write_files = ["migrations/applied/001.sql"]
+expect = "deny"

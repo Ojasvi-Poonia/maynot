@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "defaultMode": "default",
+    "allow": [
+      "Bash(git status)",
+      "Bash(pytest *)",
+      "Bash(git push origin main)",
+      "Read(./README.md)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(npm publish *)"
+    ],
+    "deny": [
+      "Bash(git push --force *)",
+      "Bash(rm -rf *)",
+      "Read(./.env)",
+      "Write(./migrations/applied/**)",
+      "Edit(./config/prod.yaml)"
+    ]
+  }
+}
