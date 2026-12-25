@@ -1,0 +1,22 @@
+prefix_rule(
+    pattern = ["git", "push", "--force"],
+    decision = "forbidden",
+    justification = "Never force-push",
+)
+
+prefix_rule(
+    pattern = ["git", "push"],
+    decision = "prompt",
+    justification = "Confirm before pushing",
+)
+
+prefix_rule(
+    pattern = ["rm", "-rf"],
+    decision = "forbidden",
+    justification = "Do not recursively force-delete",
+)
+
+prefix_rule(
+    pattern = ["git", "status"],
+    decision = "allow",
+)
