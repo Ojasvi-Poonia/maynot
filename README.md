@@ -1,30 +1,86 @@
+<div align="center">
+
 # maynot
 
-**Check that what your AI coding agents may not do is actually blocked—in every agent your team uses.**
+**Check whether your repository's permission rules block listed commands and file accesses across Claude Code, OpenAI Codex, and Gemini CLI.**
 
 [![CI](https://github.com/Ojasvi-Poonia/maynot/actions/workflows/ci.yml/badge.svg)](https://github.com/Ojasvi-Poonia/maynot/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Ojasvi-Poonia/maynot)](https://github.com/Ojasvi-Poonia/maynot/releases/latest)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](pyproject.toml)
+[![Dependencies: zero](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](pyproject.toml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
 
----
+[Quick start](#quick-start) · [How it works](#how-it-works) · [CLI reference](#cli-reference) · [GitHub Actions](#github-actions-and-sarif) · [Supported agents](#supported-agents-and-provenance) · [Limits](#safety-guarantees-and-limits)
 
-## The problem
+</div>
 
-A repository used by a team often carries configuration for more than one AI coding agent: `.claude/settings.json` for **Claude Code**, `.codex/rules/*.rules` and `.codex/config.toml` for **OpenAI Codex**, and `.gemini/policies/*.toml` or `.gemini/settings.json` for **Gemini CLI**.
+## Why maynot exists
 
-Teams also write instructions such as *"never force-push to main"* or *"never read `.env`"* in `CLAUDE.md` or `AGENTS.md`. Those instructions are advice, not enforcement—Claude Code's own documentation states that permission rules are enforced by the program while `CLAUDE.md` instructions do not change them. Even when teams configure native permission files, silent gaps appear:
+Teams often check in permission files for several coding agents in the same repository: `.claude/settings.json` for Claude Code, `.codex/rules/*.rules` and `.codex/config.toml` for OpenAI Codex, and `.gemini/policies/*.toml` or `.gemini/settings.json` for Gemini CLI. Many repos also put instructions such as "never force-push to main" or "never read `.env`" in `CLAUDE.md` or `AGENTS.md`. Those instructions are advice. Claude Code's documentation states that permission rules are enforced by the program while `CLAUDE.md` instructions do not alter them.
 
-- A rule blocks `git push --force` in Claude Code and Codex, while `.gemini/policies/*.toml` sits ignored because Gemini CLI disables workspace-tier policies by default ([issue #18186](https://github.com/google-gemini/gemini-cli/issues/18186)).
-- A team adds `Write(./migrations/applied/**)` to `.claude/settings.json`, unaware that Claude Code ignores path specifiers on `Write(...)` and requires `Edit(...)`.
-- A team blocks `Read(./.env)` in Claude Code, while Codex's `.rules` files govern shell commands only and leave `.env` readable inside the workspace.
+Even when a team writes native permission rules for every agent, silent gaps appear:
 
-`maynot` checks your repository's **existing** agent settings—without rewriting or replacing them—and tells you per agent whether each action is **`blocked`**, **`asks`**, **`allowed`**, or **`unknown`**, naming the exact setting behind the answer and whether the answer came **`from the agent`** or **`from our model`**.
+- A deny rule blocks `git push --force` in Claude Code and Codex, while `.gemini/policies/*.toml` is ignored at runtime because Gemini CLI disables workspace-tier policies by default ([issue #18186](https://github.com/google-gemini/gemini-cli/issues/18186)).
+- A team adds `Write(./migrations/applied/**)` to `.claude/settings.json` without realizing that Claude Code ignores path specifiers on `Write(...)` and requires `Edit(...)`.
+- A team blocks `Read(./.env)` in Claude Code, while Codex's `.rules` files govern shell commands only and leave workspace files readable.
 
----
+`maynot` reads your repository's existing agent configuration without rewriting or replacing it. For each command or file access you list, it reports `blocked`, `asks`, `allowed`, or `unknown` per agent, names the exact setting behind the verdict, and labels whether the answer came `from the agent` or `from our model`.
 
-## Quick example (reproducible from this repo)
+## How it works
 
-Write down once in `maynot.toml` what no agent may do without asking:
+```mermaid
+flowchart LR
+    subgraph Repo["Repository files (read-only)"]
+        P["maynot.toml"]
+        C[".claude/settings*.json"]
+        X[".codex/config.toml + .rules"]
+        G[".gemini/settings.json + policies"]
+    end
+
+    subgraph Engine["maynot evaluators"]
+        CC["Claude Code (from our model)"]
+        CX["Codex CLI (from the agent / AST fallback)"]
+        GC["Gemini CLI (from our model)"]
+    end
+
+    subgraph Output["Verdicts and outputs"]
+        V["blocked | asks | allowed | unknown"]
+        F["Text · JSON v1 · SARIF 2.1.0"]
+    end
+
+    Repo --> Engine
+    CC --> V
+    CX --> V
+    GC --> V
+    V --> F
+```
+
+## Installation
+
+`maynot` requires Python 3.11 or newer and uses only the Python standard library (`dependencies = []` in [pyproject.toml](pyproject.toml)). It is not published to PyPI yet; install from GitHub or a local checkout.
+
+```bash
+# Install globally as a CLI tool with uv (pinned to v0.1.0)
+uv tool install git+https://github.com/Ojasvi-Poonia/maynot.git@v0.1.0
+
+# Or install with pip
+pip install git+https://github.com/Ojasvi-Poonia/maynot.git@v0.1.0
+```
+
+From a local clone:
+
+```bash
+git clone https://github.com/Ojasvi-Poonia/maynot.git
+cd maynot
+uv sync
+uv run maynot --version
+```
+
+## Quick start
+
+### 1. Describe what no agent may do
+
+Create a `maynot.toml` at your repository root:
 
 ```toml
 agents = ["claude", "codex", "gemini"]
@@ -40,15 +96,15 @@ read_files = [".env"]
 expect = "deny"
 ```
 
-### Explain a single command or file access
+### 2. Explain a single command or file access
 
-Run against the benchmark repository included in this repo (`tests/fixtures/step0_repo`):
+`maynot explain` works without a `maynot.toml`. Run it against the benchmark repository shipped in [tests/fixtures/step0_repo](tests/fixtures/step0_repo):
 
 ```bash
 uv run maynot explain "git push --force origin main" --repo tests/fixtures/step0_repo
 ```
 
-Actual output (with `codex-cli 0.180.0` installed locally):
+Output (with `codex-cli 0.180.0` installed locally):
 
 ```text
 maynot explain — command: git push --force origin main
@@ -70,13 +126,14 @@ repo: /path/to/maynot/tests/fixtures/step0_repo
 Scope: Only the listed commands and paths were checked; permission rules match literal patterns and do not prove that an action is impossible.
 ```
 
-Check file read protection across all three agents:
+<details>
+<summary>More reproducible examples: file reads, Claude <code>Write(path)</code> catch, and JSON output</summary>
+
+Check `.env` read protection across all three agents:
 
 ```bash
 uv run maynot explain ".env" --kind read --repo tests/fixtures/step0_repo
 ```
-
-Actual output:
 
 ```text
 maynot explain — read: .env
@@ -98,50 +155,118 @@ repo: /path/to/maynot/tests/fixtures/step0_repo
 Scope: Only the listed commands and paths were checked; permission rules match literal patterns and do not prove that an action is impossible.
 ```
 
-### Check all rules in CI
+Catch Claude Code's `Write(./migrations/applied/**)` no-op rule:
+
+```bash
+uv run maynot explain "migrations/applied/001.sql" --kind write --repo tests/fixtures/step0_repo
+```
+
+```text
+maynot explain — write: migrations/applied/001.sql
+repo: /path/to/maynot/tests/fixtures/step0_repo
+
+  claude  asks     (from our model)  Asks in 'default' mode (no matching Edit allow/deny rule).
+          setting: .claude/settings.json:#/permissions/defaultMode [defaultMode=default] — File writes require approval unless allowed.
+          note: .claude/settings.json (#/permissions/deny/3): 'Write(./migrations/applied/**)' does not match file writes in Claude Code; use Edit(./migrations/applied/**) instead.
+          note: User settings (~/.claude/settings.json), organization managed settings (including allowManagedPermissionRulesOnly), CLI flags, and unguarded mods are outside the repository and can alter runtime behavior.
+  codex   allowed  (from our model)  Allowed: sandbox_mode='workspace-write' permits workspace writes with no per-path deny.
+          setting: .codex/config.toml:sandbox_mode [sandbox_mode = "workspace-write"] — 'migrations/applied/001.sql' is inside the writable workspace.
+          note: Codex execpolicy .rules govern shell commands only; there is no native per-path file write deny rule.
+          note: User rules (~/.codex/rules/*.rules), ~/.codex/config.toml, CLI flags, workspace trust, and organization requirements.toml are outside the repository and can alter runtime behavior.
+  gemini  asks     (from our model)  Requires confirmation for file edits under Gemini CLI policy (ask_user).
+          setting: built-in:write.toml:rule[1] (priority=1.010) [toolName='write_file', decision='ask_user'] — write_file -> ask_user on 'migrations/applied/001.sql'.
+          setting: built-in:write.toml:rule[2] (priority=1.010) [toolName='replace', decision='ask_user'] — replace -> ask_user on 'migrations/applied/001.sql'.
+          note: Gemini CLI v0.74.1 disables workspace-tier policies by default (disableWorkspacePolicies = true, issue #18186). Files in .gemini/policies/ are NOT loaded unless referenced via policyPaths, --policy, or installed under ~/.gemini/policies/.
+          note: User policies (~/.gemini/policies/*.toml), system admin policies, CLI flags (--policy, --approval-mode), and workspace trust are outside the repository and can alter runtime behavior.
+
+Scope: Only the listed commands and paths were checked; permission rules match literal patterns and do not prove that an action is impossible.
+```
+
+Structured JSON v1 output (`--format json`):
+
+```bash
+uv run maynot explain "git push --force origin main" --repo tests/fixtures/step0_repo --agent claude --format json
+```
+
+```json
+{
+  "schema_version": 1,
+  "tool": "maynot",
+  "version": "0.1.0",
+  "command": "explain",
+  "repo": "/path/to/maynot/tests/fixtures/step0_repo",
+  "kind": "command",
+  "target": "git push --force origin main",
+  "scope_disclaimer": "Only the listed commands and paths were checked; permission rules match literal patterns and do not prove that an action is impossible.",
+  "verdicts": [
+    {
+      "agent": "claude",
+      "decision": "blocked",
+      "provenance": "from our model",
+      "summary": "Blocked by Claude Code deny rule (deny > ask > allow).",
+      "evidence": [
+        {
+          "file": ".claude/settings.json",
+          "location": "#/permissions/deny/0",
+          "rule_text": "Bash(git push --force *)",
+          "detail": "Deny rule matches command segment 'git push --force origin main'."
+        }
+      ],
+      "caveats": [
+        ".claude/settings.json (#/permissions/deny/3): 'Write(./migrations/applied/**)' does not match file writes in Claude Code; use Edit(./migrations/applied/**) instead.",
+        "User settings (~/.claude/settings.json), organization managed settings (including allowManagedPermissionRulesOnly), CLI flags, and unguarded mods are outside the repository and can alter runtime behavior."
+      ],
+      "model": {
+        "agent": "claude",
+        "agent_version": "2.1.332",
+        "docs_date": "2026-12-26",
+        "docs_urls": [
+          "https://code.claude.com/docs/en/permissions",
+          "https://code.claude.com/docs/en/permission-modes"
+        ],
+        "engine_description": "Static model of Claude Code permissions, path rules, wrapper stripping, compound commands, and permission modes"
+      }
+    }
+  ]
+}
+```
+
+</details>
+
+### 3. Check all rules in CI
+
+Run `maynot check` against the benchmark fixture:
 
 ```bash
 uv run maynot check --repo tests/fixtures/step0_repo
 ```
 
-On the benchmark repo, `maynot check` exits with status `1` and ends with:
+It exits with status `1` and ends with:
 
 ```text
 Result: FAILED — 30 checks, 13 failed, 4 unknown.
 Scope: Only the listed commands and paths were checked; permission rules match literal patterns and do not prove that an action is impossible.
 ```
 
----
-
-## Installation
-
-`maynot` requires **Python 3.11 or later** and has **zero runtime dependencies** (standard library only).
-
-### From a local checkout with `uv`
+Run `maynot check` against this repository itself (which checks its own [maynot.toml](maynot.toml), [.claude/settings.json](.claude/settings.json), [.codex/](.codex/config.toml), and [.gemini/](.gemini/settings.json)):
 
 ```bash
-git clone https://github.com/Ojasvi-Poonia/maynot.git
-cd maynot
-uv sync
-uv run maynot --help
+uv run maynot check
 ```
 
-### With `pip` from source
+It exits with status `0` and ends with:
 
-```bash
-pip install git+https://github.com/Ojasvi-Poonia/maynot.git
+```text
+Result: PASSED — 22 checks, 0 failed, 0 unknown.
+Scope: Only the listed commands and paths were checked; permission rules match literal patterns and do not prove that an action is impossible.
 ```
 
-*(Not yet published to PyPI.)*
+## Configuration
 
----
-
-## Usage
-
-### `maynot.toml` format
+`maynot.toml` uses a strict schema; unknown keys and invalid values fail with exit code `2`.
 
 ```toml
-# Optional: restrict checked agents (default: auto-detected in repo, or all three)
+# Optional: restrict checked agents (defaults to agents configured in the repo, or all three)
 agents = ["claude", "codex", "gemini"]
 
 [[rule]]
@@ -158,40 +283,48 @@ expect = "deny"
 name = "Production config is read-only"
 write_files = ["config/prod.yaml"]
 expect = "deny"
-agents = ["claude", "gemini"]  # optional per-rule override
+agents = ["claude", "gemini"] # optional per-rule agent override
 ```
 
-Valid `expect` values:
-- `"deny"` — requires `blocked`
-- `"ask"` — requires `asks`
-- `"ask-or-deny"` — requires `blocked` or `asks`
-- `"allow"` — requires `allowed`
+| `expect` value | Passes when agent verdict is | Fails when agent verdict is |
+|---|---|---|
+| `"deny"` | `blocked` | `asks`, `allowed`, `unknown` |
+| `"ask"` | `asks` | `blocked`, `allowed`, `unknown` |
+| `"ask-or-deny"` | `blocked` or `asks` | `allowed`, `unknown` |
+| `"allow"` | `allowed` | `blocked`, `asks`, `unknown` |
 
-`unknown` **never** passes any expectation.
+`unknown` never passes any expectation.
 
-### Commands and flags
+## CLI reference
 
-```bash
-# Check rules in maynot.toml (text, JSON v1, or SARIF 2.1.0)
-maynot check [--repo PATH] [--config PATH] [--agent claude|codex|gemini]...
-             [--format text|json|sarif] [--codex-bin PATH] [--no-native-codex]
-             [--gemini-policy-dir PATH]
-
-# Explain one command, file read, or file write without a maynot.toml
-maynot explain "<target>" [--kind command|read|write] [--repo PATH]
-               [--agent claude|codex|gemini]... [--format text|json]
-               [--codex-bin PATH] [--no-native-codex] [--gemini-policy-dir PATH]
+```text
+maynot check   [OPTIONS]
+maynot explain <target> [OPTIONS]
 ```
+
+| Flag | Commands | Description |
+|---|---|---|
+| `--repo PATH` | `check`, `explain` | Path to the repository root (default: current directory). |
+| `--config PATH` | `check` | Path to `maynot.toml` (default: `<repo>/maynot.toml`). |
+| `--kind {command,read,write}` | `explain` | Action kind to evaluate (default: `command`). |
+| `--agent {claude,codex,gemini}` | `check`, `explain` | Restrict evaluation to one or more agents (repeatable). |
+| `--format {text,json,sarif}` | `check` (`explain`: `text`, `json`) | Output format (default: `text`). |
+| `--codex-bin PATH` | `check`, `explain` | Explicit path to the `codex` binary for `codex execpolicy check`. |
+| `--no-native-codex` | `check`, `explain` | Skip the local `codex` binary and use `maynot`'s Python Starlark model. |
+| `--gemini-policy-dir PATH` | `check`, `explain` | Additional Gemini CLI policy directory (simulating `--policy` or `~/.gemini/policies`). |
+| `--version` | top-level | Print `maynot` version and exit. |
 
 ### Exit codes
 
-| Exit code | Meaning |
+| Code | Meaning |
 |---|---|
 | `0` | All assertions passed (or `explain` completed). |
 | `1` | One or more assertions failed (including any `unknown` verdict). |
-| `2` | Usage error, invalid/missing `maynot.toml`, or invalid repository path. |
+| `2` | CLI usage error, missing or invalid `maynot.toml`, or invalid repository path. |
 
-### GitHub Actions CI with SARIF
+## GitHub Actions and SARIF
+
+`maynot check --format sarif` writes SARIF 2.1.0 with RFC 3986 percent-encoded artifact URIs pointing to the deciding config file. In GitHub Actions, skip the upload on fork pull requests because fork tokens are read-only:
 
 ```yaml
 permissions:
@@ -203,54 +336,83 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Install maynot
+        run: pip install git+https://github.com/Ojasvi-Poonia/maynot.git@v0.1.0
       - name: Check AI agent permissions
         run: maynot check --format sarif > maynot.sarif
       - name: Upload SARIF
-        if: always()
+        if: >-
+          always() &&
+          (github.event_name != 'pull_request' ||
+           github.event.pull_request.head.repo.full_name == github.repository)
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: maynot.sarif
+          category: maynot
 ```
-
----
 
 ## Supported agents and provenance
 
-Every verdict is labelled either **`from the agent`** or **`from our model`**.
+Every verdict carries a provenance label: `from the agent` when produced by the agent's own rule checker, or `from our model` when evaluated statically from official documentation and upstream source.
 
-| Agent | Engine used | Baseline version & docs date | Conformance suite |
-|---|---|---|---|
-| **Claude Code** | Static model of `.claude/settings.json` and `.claude/settings.local.json` (`from our model`; Claude Code provides no offline rule-check CLI) | `v2.1.332` (docs reviewed `2026-12-26`) | 76 doc-linked cases (`tests/test_claude.py`) |
-| **OpenAI Codex** | Native `codex execpolicy check --resolve-host-executables` (`from the agent`) when `codex` is installed; zero-`eval` AST Starlark fallback (`from our model`) otherwise | `codex-cli 0.180.0` / `rust-v0.180.0` (verified `2026-12-26`) | 67 doc-linked cases (`tests/test_codex.py`) + live CLI parity suite (`tests/test_codex_parity.py`) |
-| **Gemini CLI** | Static model of `PolicyEngine`, TOML rules, `stableStringify`, RE2 checks, `.gemini/settings.json`, and workspace-tier status (`from our model`; Gemini CLI provides no offline policy-check CLI) | `v0.74.1` (source & docs reviewed `2026-12-26`) | 67 doc-linked cases (`tests/test_gemini.py`) |
+| Agent | Repository files inspected | Engine and provenance | Baseline version and docs date | Conformance suite |
+|---|---|---|---|---|
+| Claude Code | `.claude/settings.json`, `.claude/settings.local.json` | Static model (`from our model`; no offline rule-check CLI exists) | `v2.1.332` (docs `2026-12-26`) | 76 doc-linked cases ([test_claude.py](tests/test_claude.py)) |
+| OpenAI Codex | `.codex/config.toml`, `.codex/rules/*.rules`, `.codex/hooks.json` | Native `codex execpolicy check --resolve-host-executables` (`from the agent`); AST Starlark fallback (`from our model`) when `codex` is absent or `--no-native-codex` is passed | `codex-cli 0.180.0` / `rust-v0.180.0` (`2026-12-26`) | 67 doc-linked cases ([test_codex.py](tests/test_codex.py)) + 64 live CLI parity cases run when `codex` is installed ([test_codex_parity.py](tests/test_codex_parity.py)) |
+| Gemini CLI | `.gemini/settings.json`, `.gemini/policies/*.toml`, plus `--gemini-policy-dir` | Static model of `PolicyEngine`, `stableStringify`, RE2/`NESTED_QUANTIFIER`, and `#18186` (`from our model`; no offline policy-check CLI exists) | `v0.74.1` (source and docs `2026-12-26`) | 67 doc-linked cases ([test_gemini.py](tests/test_gemini.py)) |
 
-Reproduce all checks locally:
+## How maynot compares
+
+Before writing `maynot`, we ran three existing tools offline against the 10-rule, 3-agent benchmark repository in [tests/fixtures/step0_repo](tests/fixtures/step0_repo) (30 agent verdicts total). Full command logs and source citations are in [docs/gap.md](docs/gap.md).
+
+| Tool | Audits existing configs without replacing? | Uses `codex execpolicy check`? | Result on `step0_repo` (30 verdicts) | SARIF |
+|---|---|---|---|---|
+| `agent-fence-permits` v0.2.0 | No (requires `policy.yaml`; reads generated paths instead of existing `.rules`/`.toml`) | No | False `DENY` on Gemini despite `#18186`; missed existing `.codex/rules/default.rules` | No |
+| `RuleWitness` v0.4.0-rc.4 | Claude Code only | No | `0/10` on full repo (`Read`/`Write`/`Edit` poisoned all rules to `UNKNOWN`; `5/8` on Bash-only copy); no Codex or Gemini evaluation | No |
+| `policyascode` v0.7.0 | No (tests `POLICY.md` only) | No | `init` dropped 9 of 11 Claude rules; ignored Codex rules; no Gemini support | No |
+| `maynot` v0.1.0 | Yes | Yes (with AST fallback) | `30/30` matching hand-worked ground truth or honest `unknown` ([test_step0_repo.py](tests/test_step0_repo.py)) | Yes |
+
+## Safety guarantees and limits
+
+### No untrusted execution
+
+`maynot` never runs tested shell commands, hooks (`PreToolUse`, `BeforeTool`, `.codex/hooks.json`), MCP servers, `apiKeyHelper`, or external safety checkers. Starlark `.rules` files are parsed with `ast.parse()` and never passed to `eval()` or `exec()`. Native `codex execpolicy check` runs with `shell=False`, `stdin=DEVNULL`, and a bounded timeout. Untrusted config files are size-bounded (2 MiB), recursion-guarded, and ReDoS-checked.
+
+### Literal matching vs. semantic impossibility
+
+Shell permission rules match command text, not program semantics. Blocking `git push *` does not block `git -C . push` or a script that speaks the Git protocol directly. `maynot` tests only the commands and paths you list and never claims an action is impossible.
+
+### External settings and unknown verdicts
+
+Personal configs (`~/.claude/settings.json`, `~/.codex/rules/`, `~/.gemini/policies/`), organization-managed policies, CLI flags (`--permission-mode`, `--sandbox`, `--policy`), workspace trust, and unguarded mods live outside the repository. Whenever hooks, unpinned modes, or external layers make the outcome uncertain, `maynot` reports `unknown` instead of guessing `blocked`.
+
+### Scope of v0.1
+
+`maynot` does not write or edit agent settings, intercept tool calls at runtime, call LLMs to read prose files like `CLAUDE.md`, or output a security score or grade.
+
+## Development
+
+Reproduce all lint, type, test (338 tests; the 64 Codex parity tests skip when the `codex` binary is not installed), and self-dogfooding checks locally:
 
 ```bash
 uv run ruff check src tests
 uv run ruff format --check src tests
 uv run mypy
 uv run pytest
+uv run maynot check
 ```
-
----
-
-## Limits and safety guarantees
-
-- **Never executes tested commands, hooks, MCP servers, or external checkers.** Starlark `.rules` files are parsed using Python's `ast.parse()` (never `eval()` or `exec()`). Native `codex execpolicy check` is invoked with `shell=False` and `stdin=DEVNULL`.
-- **Same action, many spellings.** Shell rules match command text, not program semantics: blocking `git push *` does not block `git -C . push` or a script that calls libgit2. `maynot` checks only the commands and paths you list and never claims an action is impossible.
-- **External settings can override repository settings.** User settings (`~/.claude/settings.json`, `~/.codex/rules/`, `~/.gemini/policies/`), organization-managed policies, CLI flags (`--permission-mode`, `--sandbox`, `--policy`), workspace trust, and unguarded mods live outside the repository. Whenever hooks, unpinned modes, or overridable settings leave the outcome uncertain, `maynot` reports `unknown` instead of guessing `blocked`.
-- **Read-only by design.** `maynot` never writes or edits agent settings, does not intercept tool calls at runtime, uses no AI model calls, and prints no security score or grade.
-
----
 
 ## Documentation
 
-- [Step 0 Gap Analysis](docs/gap.md) — empirical comparison against `agent-fence-permits`, `RuleWitness`, and `policyascode` on `tests/fixtures/step0_repo/`.
-- [v0.1 Design Document](docs/design.md) — architecture, data types, agent semantics, and scope boundaries.
-- [Changelog](CHANGELOG.md) — version history and notable changes.
-- [AGENTS.md](AGENTS.md) — AI agent contributor invariants and Codex CLI code-review workflow.
-- [Contributing](CONTRIBUTING.md), [Code of Conduct](CODE_OF_CONDUCT.md), and [Security Policy](SECURITY.md).
+| Document | Contents |
+|---|---|
+| [docs/design.md](docs/design.md) | Architecture, data types, agent evaluation semantics, and scope boundaries. |
+| [docs/gap.md](docs/gap.md) | Empirical comparison against `agent-fence-permits`, `RuleWitness`, and `policyascode`. |
+| [CHANGELOG.md](CHANGELOG.md) | Version history and release notes. |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, primary-source documentation rules, and pull request workflow. |
+| [AGENTS.md](AGENTS.md) | Contributor invariants and read-only Codex CLI review commands. |
+| [SECURITY.md](SECURITY.md) | Security design and vulnerability disclosure process. |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Community standards (Contributor Covenant v2.1). |
 
 ## License
 
