@@ -2,6 +2,7 @@
 
 **Check that what your AI coding agents may not do is actually blocked—in every agent your team uses.**
 
+[![CI](https://github.com/Ojasvi-Poonia/maynot/actions/workflows/ci.yml/badge.svg)](https://github.com/Ojasvi-Poonia/maynot/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](pyproject.toml)
 
@@ -193,14 +194,22 @@ maynot explain "<target>" [--kind command|read|write] [--repo PATH]
 ### GitHub Actions CI with SARIF
 
 ```yaml
-- name: Check AI agent permissions
-  run: maynot check --format sarif > maynot.sarif
+permissions:
+  contents: read
+  security-events: write
 
-- name: Upload SARIF
-  if: always()
-  uses: github/codeql-action/upload-sarif@v3
-  with:
-    sarif_file: maynot.sarif
+jobs:
+  agent-permissions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check AI agent permissions
+        run: maynot check --format sarif > maynot.sarif
+      - name: Upload SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: maynot.sarif
 ```
 
 ---
@@ -239,6 +248,7 @@ uv run pytest
 
 - [Step 0 Gap Analysis](docs/gap.md) — empirical comparison against `agent-fence-permits`, `RuleWitness`, and `policyascode` on `tests/fixtures/step0_repo/`.
 - [v0.1 Design Document](docs/design.md) — architecture, data types, agent semantics, and scope boundaries.
+- [AGENTS.md](AGENTS.md) — AI agent contributor invariants and Codex CLI code-review workflow.
 - [Contributing](CONTRIBUTING.md) & [Security Policy](SECURITY.md).
 
 ## License
