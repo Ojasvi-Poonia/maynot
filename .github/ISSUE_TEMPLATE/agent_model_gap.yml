@@ -1,0 +1,55 @@
+name: Agent model gap or upstream change
+description: Report a mismatch between maynot's verdict and official Claude Code, Codex, or Gemini CLI behavior.
+labels: ["agent-model"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every modeled behavior in `maynot` must trace back to official agent documentation or upstream source code.
+        If `maynot` falsely reports `blocked` when a real agent allows a dangerous action, please consider reporting privately via [SECURITY.md](https://github.com/Ojasvi-Poonia/maynot/blob/main/SECURITY.md).
+
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      options:
+        - Claude Code
+        - OpenAI Codex
+        - Gemini CLI
+    validations:
+      required: true
+
+  - type: input
+    id: agent_version
+    attributes:
+      label: Agent version
+      description: Exact agent version where you observed or verified the documented behavior.
+      placeholder: "e.g., Claude Code v2.1.332 / codex-cli 0.180.0 / Gemini CLI v0.74.1"
+    validations:
+      required: true
+
+  - type: input
+    id: primary_source
+    attributes:
+      label: Official documentation or upstream source link
+      description: Link to the official docs section, release note, or upstream source commit.
+      placeholder: "https://..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: config
+    attributes:
+      label: Minimal agent configuration and tested target
+      description: Minimal settings file(s) plus the exact command or file path (`read`/`write`).
+      render: toml
+    validations:
+      required: true
+
+  - type: textarea
+    id: mismatch
+    attributes:
+      label: Expected vs observed verdict
+      description: State what the agent actually enforces (`blocked`, `asks`, `allowed`, `unknown`) and what `maynot` reported.
+    validations:
+      required: true

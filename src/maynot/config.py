@@ -82,7 +82,7 @@ def load_policy(path: Path) -> PolicySpec:
         data = tomllib.loads(raw_bytes.decode("utf-8"))
     except UnicodeDecodeError as exc:
         raise ConfigError(f"Policy file {path} is not valid UTF-8: {exc}") from exc
-    except tomllib.TOMLDecodeError as exc:
+    except (tomllib.TOMLDecodeError, RecursionError) as exc:
         raise ConfigError(f"Invalid TOML in {path}: {exc}") from exc
 
     unknown_top = sorted(set(data) - _ALLOWED_TOP_KEYS)

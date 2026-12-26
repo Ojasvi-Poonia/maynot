@@ -229,7 +229,7 @@ def _load_claude_config(repo: Path) -> _ClaudeConfig:
                     ),
                 )
             data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
             return _ClaudeConfig(
                 rules=(),
                 default_mode=None,

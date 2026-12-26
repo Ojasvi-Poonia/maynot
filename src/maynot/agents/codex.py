@@ -493,7 +493,7 @@ def evaluate_rules_native(
 
     try:
         payload: dict[str, Any] = json.loads(proc.stdout)
-    except json.JSONDecodeError as exc:
+    except (json.JSONDecodeError, RecursionError) as exc:
         return RulesCheckOutcome(
             decision=None,
             matches=(),
@@ -578,7 +578,7 @@ def _load_codex_config(repo: Path) -> _CodexConfig:
                 warnings=(),
             )
         data = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError, RecursionError) as exc:
         return _CodexConfig(
             approval_policy=None,
             sandbox_mode=None,

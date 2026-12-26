@@ -196,3 +196,65 @@ def test_config_rejects_oversized_maynot_toml(tmp_path: Path) -> None:
     cfg.write_text("# " + ("a" * 2_500_000) + "\n", encoding="utf-8")
     with pytest.raises(ConfigError, match="size limit"):
         load_policy(cfg)
+
+
+def test_deeply_nested_toml_configs_do_not_raise_recursion_error(tmp_path: Path) -> None:
+    """Codex final audit MEDIUM: deeply nested TOML must fail cleanly without RecursionError."""
+    nested_toml = "a = " + ("[" * 2000) + ("]" * 2000) + "\n"
+
+    # 1. maynot.toml -> ConfigError
+    cfg = tmp_path / "maynot.toml"
+    cfg.write_text(nested_toml, encoding="utf-8")
+    with pytest.raises(ConfigError, match=r"Invalid TOML|nesting|recursion"):
+        load_policy(cfg)
+
+    # 2. .codex/config.toml -> UNKNOWN
+    (tmp_path / ".codex").mkdir()
+    (tmp_path / ".codex" / "config.toml").write_text(nested_toml, encoding="utf-8")
+    codex_verdict = CodexEvaluator().evaluate(
+        tmp_path,
+        ActionKind.COMMAND,
+        "git status",
+        EvalOptions(use_native_codex=False),
+    )
+    assert codex_verdict.decision is Decision.UNKNOWN
+
+    # 3. Gemini policy TOML -> handled cleanly with warning (no crash)
+    gdir = tmp_path / "gemini-policies"
+    gdir.mkdir()
+    (gdir / "deep.toml").write_text(nested_toml, encoding="utf-8")
+    gemini_verdict = GeminiEvaluator().evaluate(
+        tmp_path,
+        ActionKind.COMMAND,
+        "git status",
+        EvalOptions(gemini_policy_dir=gdir),
+    )
+    assert any("deep.toml" in caveat for caveat in gemini_verdict.caveats)
+
+
+def test_deeply_nested_json_settings_return_unknown_not_recursion_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Codex final audit MEDIUM: RecursionError in JSON settings must yield UNKNOWN."""
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+    (tmp_path / ".gemini").mkdir()
+    (tmp_path / ".gemini" / "settings.json").write_text("{}", encoding="utf-8")
+
+    def _raise_recursion(_text: str) -> object:
+        raise RecursionError("maximum recursion depth exceeded while decoding JSON")
+
+    monkeypatch.setattr("maynot.agents.claude.json.loads", _raise_recursion)
+    claude_verdict = ClaudeEvaluator().evaluate(
+        tmp_path, ActionKind.COMMAND, "git push --force", EvalOptions()
+    )
+    assert claude_verdict.decision is Decision.UNKNOWN
+    assert any("parse" in ev.detail.lower() for ev in claude_verdict.evidence)
+
+    monkeypatch.setattr("maynot.agents.gemini.json.loads", _raise_recursion)
+    gemini_verdict = GeminiEvaluator().evaluate(
+        tmp_path, ActionKind.COMMAND, "git push --force", EvalOptions()
+    )
+    assert gemini_verdict.decision is Decision.UNKNOWN
+    assert any("parse" in ev.detail.lower() for ev in gemini_verdict.evidence)

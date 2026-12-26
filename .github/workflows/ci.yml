@@ -110,8 +110,10 @@ jobs:
           uv run --python 3.13 maynot check --format sarif > maynot.sarif
           python3 -c 'import json; s=json.load(open("maynot.sarif")); assert s["version"]=="2.1.0" and s["runs"][0]["results"]==[]'
 
-      - name: Upload SARIF to GitHub Code Scanning (public repositories)
-        if: github.event.repository.private == false
+      - name: Upload SARIF to GitHub Code Scanning (public non-fork builds)
+        if: >-
+          github.event.repository.private == false &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: maynot.sarif

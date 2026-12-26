@@ -384,7 +384,7 @@ def _load_toml_policy_path(
                 )
                 continue
             parsed = tomllib.loads(fpath.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError, RecursionError) as exc:
             warnings.append(f"{rel}: failed to parse TOML policy ({exc}); file skipped.")
             continue
 
@@ -572,7 +572,7 @@ def _load_gemini_config(repo: Path, options: EvalOptions) -> _GeminiLoadedConfig
                     ),
                 )
             data = json.loads(settings_path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
             return _GeminiLoadedConfig(
                 rules=(),
                 approval_mode="default",
