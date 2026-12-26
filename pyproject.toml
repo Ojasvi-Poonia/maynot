@@ -47,6 +47,7 @@ dependencies = []
 Homepage = "https://github.com/Ojasvi-Poonia/maynot"
 Repository = "https://github.com/Ojasvi-Poonia/maynot"
 Issues = "https://github.com/Ojasvi-Poonia/maynot/issues"
+Changelog = "https://github.com/Ojasvi-Poonia/maynot/blob/main/CHANGELOG.md"
 
 [project.scripts]
 maynot = "maynot.cli:main"

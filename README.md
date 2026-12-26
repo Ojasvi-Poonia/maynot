@@ -248,8 +248,9 @@ uv run pytest
 
 - [Step 0 Gap Analysis](docs/gap.md) — empirical comparison against `agent-fence-permits`, `RuleWitness`, and `policyascode` on `tests/fixtures/step0_repo/`.
 - [v0.1 Design Document](docs/design.md) — architecture, data types, agent semantics, and scope boundaries.
+- [Changelog](CHANGELOG.md) — version history and notable changes.
 - [AGENTS.md](AGENTS.md) — AI agent contributor invariants and Codex CLI code-review workflow.
-- [Contributing](CONTRIBUTING.md) & [Security Policy](SECURITY.md).
+- [Contributing](CONTRIBUTING.md), [Code of Conduct](CODE_OF_CONDUCT.md), and [Security Policy](SECURITY.md).
 
 ## License
 

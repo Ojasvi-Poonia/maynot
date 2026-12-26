@@ -1,0 +1,51 @@
+name: Bug report
+description: Report a bug in maynot (CLI, config loader, formatters, or crash).
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug in `maynot`.
+        For security vulnerabilities (including parser RCE or false `blocked` verdicts with security impact), please follow [SECURITY.md](https://github.com/Ojasvi-Poonia/maynot/blob/main/SECURITY.md) instead of opening a public issue.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A concise description of the bug and how to reproduce it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect `maynot` to output or exit with?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal configuration and command
+      description: Include the minimal `maynot.toml`, relevant agent config snippet, and the exact `maynot` command run.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Observed output and exit code
+      render: text
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: "`maynot --version`, Python version, OS, and local `codex --version` if installed."
+      placeholder: "maynot 0.1.0, Python 3.13, macOS 15, codex-cli 0.180.0"
+    validations:
+      required: true
