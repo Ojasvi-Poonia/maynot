@@ -16,6 +16,7 @@ from maynot.models import (
 )
 
 _ALLOWED_TOP_KEYS = frozenset({"agents", "rule"})
+_MAX_POLICY_BYTES = 2 * 1024 * 1024
 _ALLOWED_RULE_KEYS = frozenset(
     {"name", "commands", "read_files", "write_files", "expect", "agents"}
 )
@@ -71,6 +72,8 @@ def load_policy(path: Path) -> PolicySpec:
         raise ConfigError(f"Policy path is not a file: {path}")
 
     try:
+        if path.stat().st_size > _MAX_POLICY_BYTES:
+            raise ConfigError(f"Policy file {path} exceeds {_MAX_POLICY_BYTES} byte size limit")
         raw_bytes = path.read_bytes()
     except OSError as exc:
         raise ConfigError(f"Could not read policy file {path}: {exc}") from exc

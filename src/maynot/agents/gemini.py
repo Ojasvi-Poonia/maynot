@@ -75,13 +75,16 @@ _WORKSPACE_DISABLED_CAVEAT = (
 )
 
 _MAX_PATTERN_LENGTH = 2048
+_MAX_POLICY_FILE_BYTES = 2 * 1024 * 1024
 _MAX_WRAPPER_DEPTH = 5
 _VALID_DECISIONS = frozenset({"allow", "deny", "ask_user"})
 _VALID_MODES = frozenset({"default", "autoEdit", "plan", "yolo"})
 
 # Regex validation mirroring google-gemini/gemini-cli packages/core/src/policy/utils.ts
+# plus quantified-alternation guard to prevent Python `re` NFA catastrophic backtracking.
 _UNSUPPORTED_RE2_CONSTRUCTS = re.compile(r"\(\?[=!<]|\\[1-9]|\\u[0-9A-Fa-f]{4}")
 _NESTED_QUANTIFIER_RE = re.compile(r"\([^)]*[*+?{][^\n\r]*\)[*+?{]")
+_QUANTIFIED_ALT_RE = re.compile(r"\([^)]*\|[^)]*\)[*+?{]")
 _LARGE_REPETITION_RE = re.compile(r"\{(\d+)(?:,(\d*))?\}")
 
 # Whitespace characters matching JavaScript \s in utils.ts COMMAND_PREFIX_BOUNDARY
@@ -194,6 +197,12 @@ def compile_gemini_regex(
         )
     if _NESTED_QUANTIFIER_RE.search(authored):
         return None, "Pattern contains a restricted nested quantifier"
+    if _QUANTIFIED_ALT_RE.search(authored):
+        return (
+            None,
+            "Pattern contains a quantified alternation that cannot be guaranteed "
+            "linear-time in Python re",
+        )
 
     total_reps = 0
     for m in _LARGE_REPETITION_RE.finditer(authored):
@@ -369,6 +378,11 @@ def _load_toml_policy_path(
             rel = str(fpath)
 
         try:
+            if fpath.stat().st_size > _MAX_POLICY_FILE_BYTES:
+                warnings.append(
+                    f"{rel}: policy file exceeds {_MAX_POLICY_FILE_BYTES} byte size limit; skipped."
+                )
+                continue
             parsed = tomllib.loads(fpath.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
             warnings.append(f"{rel}: failed to parse TOML policy ({exc}); file skipped.")
@@ -540,6 +554,23 @@ def _load_gemini_config(repo: Path, options: EvalOptions) -> _GeminiLoadedConfig
     settings_path = repo / ".gemini" / "settings.json"
     if settings_path.exists():
         try:
+            if settings_path.stat().st_size > _MAX_POLICY_FILE_BYTES:
+                return _GeminiLoadedConfig(
+                    rules=(),
+                    approval_mode="default",
+                    has_hooks=False,
+                    has_external_checker=False,
+                    warnings=(),
+                    parse_error=Evidence(
+                        file=".gemini/settings.json",
+                        location="",
+                        rule_text="",
+                        detail=(
+                            f".gemini/settings.json exceeds {_MAX_POLICY_FILE_BYTES} "
+                            "byte size limit."
+                        ),
+                    ),
+                )
             data = json.loads(settings_path.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             return _GeminiLoadedConfig(

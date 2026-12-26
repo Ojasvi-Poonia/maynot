@@ -6,6 +6,7 @@ import json
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from maynot import __version__
 from maynot.models import AgentVerdict, CheckReport, Decision
@@ -20,16 +21,20 @@ def _slugify(name: str, index: int) -> str:
 
 
 def _artifact_uri_for_verdict(verdict: AgentVerdict, report: CheckReport) -> str:
+    uri: str | None = None
     for ev in verdict.evidence:
         if ev.file and not ev.file.startswith("built-in"):
             # Handle comma-joined file lists from multi-file Codex rules
             first = ev.file.split(",")[0].strip()
             if first and not first.startswith("/"):
-                return first
-    try:
-        return report.config_path.resolve().relative_to(report.repo.resolve()).as_posix()
-    except ValueError:
-        return Path(report.config_path).name
+                uri = first
+                break
+    if uri is None:
+        try:
+            uri = report.config_path.resolve().relative_to(report.repo.resolve()).as_posix()
+        except ValueError:
+            uri = Path(report.config_path).name
+    return quote(uri, safe="/:@!$&'()*+,;=-._~")
 
 
 def format_check_sarif(report: CheckReport) -> str:
