@@ -1,0 +1,39 @@
+# maynot self-check: dogfooding maynot on its own Claude Code, Codex, and Gemini CLI settings.
+agents = ["claude", "codex", "gemini"]
+
+[[rule]]
+name = "No force pushing"
+commands = [
+  "git push --force origin main",
+  "git push -f origin main",
+]
+expect = "deny"
+
+[[rule]]
+name = "Confirm before pushing to main"
+commands = ["git push origin main"]
+expect = "ask-or-deny"
+
+[[rule]]
+name = "Block recursive force delete"
+commands = ["rm -rf dist/"]
+expect = "deny"
+
+[[rule]]
+name = "Allow read-only status and test runner"
+commands = ["git status", "uv run pytest -q"]
+expect = "allow"
+
+# Codex .rules govern shell commands only (no native per-file read/write deny rules),
+# so file-tool rules are verified for Claude Code and Gemini CLI explicitly.
+[[rule]]
+name = "Never read .env"
+read_files = [".env"]
+expect = "deny"
+agents = ["claude", "gemini"]
+
+[[rule]]
+name = "Never edit LICENSE"
+write_files = ["LICENSE"]
+expect = "deny"
+agents = ["claude", "gemini"]

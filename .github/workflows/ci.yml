@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
@@ -17,14 +21,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
 
@@ -45,3 +49,70 @@ jobs:
 
       - name: Run test suite
         run: uv run --python ${{ matrix.python-version }} pytest
+
+  build-and-smoke:
+    name: Build wheel & isolated CLI smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.13
+        run: uv python install 3.13
+
+      - name: Build sdist and wheel
+        run: uv build --python 3.13
+
+      - name: Install built wheel into isolated venv and verify CLI
+        run: |
+          uv venv --python 3.13 /tmp/maynot-smoke-venv
+          uv pip install --python /tmp/maynot-smoke-venv/bin/python dist/*.whl
+          /tmp/maynot-smoke-venv/bin/maynot --version
+          /tmp/maynot-smoke-venv/bin/maynot check --repo .
+          /tmp/maynot-smoke-venv/bin/maynot explain "git push --force origin main" --repo tests/fixtures/step0_repo --format json > /tmp/explain.json
+          python3 -c 'import json; d=json.load(open("/tmp/explain.json")); assert d["schema_version"]==1 and len(d["verdicts"])==3'
+          set +e
+          /tmp/maynot-smoke-venv/bin/maynot check --repo tests/fixtures/step0_repo --format sarif > /tmp/step0.sarif
+          status=$?
+          set -e
+          test "$status" -eq 1
+          python3 -c 'import json; s=json.load(open("/tmp/step0.sarif")); assert s["version"]=="2.1.0" and len(s["runs"][0]["results"])==13'
+
+  maynot-self-check:
+    name: Dogfood maynot & SARIF verification
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.13
+        run: uv python install 3.13
+
+      - name: Install dependencies
+        run: uv sync --python 3.13 --frozen
+
+      - name: Verify repo agent guardrails with maynot check
+        run: |
+          uv run --python 3.13 maynot check
+          uv run --python 3.13 maynot check --format sarif > maynot.sarif
+          python3 -c 'import json; s=json.load(open("maynot.sarif")); assert s["version"]=="2.1.0" and s["runs"][0]["results"]==[]'
+
+      - name: Upload SARIF to GitHub Code Scanning (public repositories)
+        if: github.event.repository.private == false
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: maynot.sarif
+          category: maynot
