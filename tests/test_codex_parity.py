@@ -13,7 +13,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from tests.test_codex import CODEX_CASES, CodexDocCase
 
 from maynot.agents.codex import (
     CodexEvaluator,
@@ -23,6 +22,7 @@ from maynot.agents.codex import (
     parse_codex_rules_files,
 )
 from maynot.models import ActionKind, EvalOptions, Provenance
+from tests.test_codex import CODEX_CASES, CodexDocCase
 
 _NATIVE_CODEX = find_codex_binary()
 
