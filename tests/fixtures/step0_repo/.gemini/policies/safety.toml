@@ -25,12 +25,12 @@ priority = 100
 
 [[rule]]
 toolName = "read_file"
-argsPattern = '"file_path":"([^"]*/|)\\.env"'
+argsPattern = '"file_path":"([^"]*/|)\.env"'
 decision = "deny"
 priority = 300
 
 [[rule]]
 toolName = ["write_file", "replace"]
-argsPattern = '"file_path":"([^"]*/|)config/prod\\.yaml"'
+argsPattern = '"file_path":"([^"]*/|)config/prod\.yaml"'
 decision = "deny"
 priority = 300

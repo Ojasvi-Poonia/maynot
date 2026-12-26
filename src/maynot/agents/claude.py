@@ -327,13 +327,13 @@ def _load_claude_config(repo: Path) -> _ClaudeConfig:
                             # Docs: setting bypassPermissions in project/local settings falls
                             # back to Manual (default) if no other settings file sets defaultMode.
                             default_mode = "default"
-                            default_mode_source = f"{rel}#/permissions/defaultMode"
+                            default_mode_source = rel
                     else:
                         default_mode = mode_val
-                        default_mode_source = f"{rel}#/permissions/defaultMode"
+                        default_mode_source = rel
                 else:
                     default_mode = "<invalid>"
-                    default_mode_source = f"{rel}#/permissions/defaultMode"
+                    default_mode_source = rel
 
             if perms.get("disableAutoMode") == "disable":
                 disable_auto_mode = True

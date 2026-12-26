@@ -11,7 +11,13 @@ from typing import cast
 from maynot import __version__
 from maynot.config import ConfigError, load_policy
 from maynot.engine import check_policy, explain_action
-from maynot.formatters.text import format_check_text, format_explain_text
+from maynot.formatters import (
+    format_check_json,
+    format_check_sarif,
+    format_check_text,
+    format_explain_json,
+    format_explain_text,
+)
 from maynot.models import ALL_AGENTS, ActionKind, AgentName, EvalOptions
 
 
@@ -151,12 +157,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         report = check_policy(repo, policy, agents=agents, options=options)
         if args.format == "text":
             sys.stdout.write(format_check_text(report))
-        else:
-            print(
-                f"maynot: format '{args.format}' is not enabled yet in this build",
-                file=sys.stderr,
-            )
-            return 2
+        elif args.format == "json":
+            sys.stdout.write(format_check_json(report))
+        elif args.format == "sarif":
+            sys.stdout.write(format_check_sarif(report))
         return 0 if report.passed else 1
 
     if args.command == "explain":
@@ -167,12 +171,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         explain_rep = explain_action(repo, kind, args.target, agents=agents, options=options)
         if args.format == "text":
             sys.stdout.write(format_explain_text(explain_rep))
-        else:
-            print(
-                f"maynot: format '{args.format}' is not enabled yet in this build",
-                file=sys.stderr,
-            )
-            return 2
+        elif args.format == "json":
+            sys.stdout.write(format_explain_json(explain_rep))
         return 0
 
     return 2
