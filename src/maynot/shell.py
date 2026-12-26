@@ -146,8 +146,79 @@ def _extract_substitutions(command: str) -> tuple[list[str], bool, bool]:
     return nested, has_sub, parse_error
 
 
+_HEREDOC_OP_RE = re.compile(r"<<(-?)\s*(?:'([^']+)'|\"([^\"]+)\"|\\?([A-Za-z0-9_.-]+))")
+
+
+def _find_pending_heredocs(line: str) -> list[tuple[str, bool]]:
+    """Find here-doc delimiters (excluding here-strings `<<<`) in *line*."""
+    found: list[tuple[str, bool]] = []
+    in_single = False
+    in_double = False
+    i = 0
+    n = len(line)
+    while i < n:
+        ch = line[i]
+        if in_single:
+            if ch == "'":
+                in_single = False
+            i += 1
+            continue
+        if ch == "\\" and i + 1 < n:
+            i += 2
+            continue
+        if in_double:
+            if ch == '"':
+                in_double = False
+            i += 1
+            continue
+        if ch == "'":
+            in_single = True
+            i += 1
+            continue
+        if ch == '"':
+            in_double = True
+            i += 1
+            continue
+        if line[i : i + 3] == "<<<":
+            i += 3
+            continue
+        if line[i : i + 2] == "<<":
+            m = _HEREDOC_OP_RE.match(line, i)
+            if m:
+                strip_tabs = m.group(1) == "-"
+                delim = m.group(2) or m.group(3) or m.group(4)
+                if delim:
+                    found.append((delim, strip_tabs))
+                i = m.end()
+                continue
+        i += 1
+    return found
+
+
+def _strip_heredoc_bodies(command: str) -> tuple[str, bool]:
+    """Remove here-document body lines so they are never split as shell commands."""
+    if "<<" not in command or "\n" not in command:
+        return command, False
+    lines = command.split("\n")
+    kept: list[str] = []
+    pending: list[tuple[str, bool]] = []
+    for line in lines:
+        if pending:
+            delim, strip_tabs = pending[0]
+            candidate = line.lstrip("\t") if strip_tabs else line
+            if candidate == delim:
+                pending.pop(0)
+            continue
+        kept.append(line)
+        pending.extend(_find_pending_heredocs(line))
+    return "\n".join(kept), bool(pending)
+
+
 def _split_top_level(command: str) -> tuple[list[str], bool]:
     """Split a command on `&&`, `||`, `;`, `|`, `|&`, `&`, and newlines at depth 0."""
+    command, unclosed_heredoc = _strip_heredoc_bodies(command)
+    if unclosed_heredoc:
+        return [], True
     segments: list[str] = []
     buf: list[str] = []
     in_single = False

@@ -42,6 +42,7 @@ CLAUDE_METADATA = ModelMetadata(
 )
 
 _SETTINGS_FILES = (".claude/settings.json", ".claude/settings.local.json")
+_MAX_SETTINGS_BYTES = 2 * 1024 * 1024
 
 _EXTERNAL_CAVEAT = (
     "User settings (~/.claude/settings.json), organization managed settings "
@@ -207,6 +208,26 @@ def _load_claude_config(repo: Path) -> _ClaudeConfig:
         if not path.exists():
             continue
         try:
+            if path.stat().st_size > _MAX_SETTINGS_BYTES:
+                return _ClaudeConfig(
+                    rules=(),
+                    default_mode=None,
+                    default_mode_source=None,
+                    disable_auto_mode=False,
+                    additional_dirs=(),
+                    block_reads_outside=False,
+                    block_writes_outside=False,
+                    sandbox_auto_allow_bash=False,
+                    has_hooks=False,
+                    hook_files=(),
+                    warnings=(),
+                    parse_error=Evidence(
+                        file=rel,
+                        location="",
+                        rule_text="",
+                        detail=f"Settings file exceeds {_MAX_SETTINGS_BYTES} byte size limit.",
+                    ),
+                )
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             return _ClaudeConfig(
@@ -1061,7 +1082,7 @@ class ClaudeEvaluator:
                 f"Command {reason} and cannot be auto-approved by allow rules.",
             )
 
-        # 5. ALLOW rules + built-in read-only set (every top-level subcommand must be allowed)
+        # 5. ALLOW rules + built-in read-only set (top-level and nested subcommands)
         allow_ev: list[Evidence] = []
         all_allowed = bool(parsed.subcommands)
         used_project_allow = False
@@ -1070,7 +1091,13 @@ class ClaudeEvaluator:
         # Output/input redirects to non-/dev/null paths prevent bare allow without Edit/Read check
         has_unchecked_redirect = bool(parsed.output_redirects or parsed.input_redirects)
 
-        for seg in parsed.subcommands:
+        allow_candidates = list(parsed.subcommands) + list(parsed.nested_commands)
+        if parsed.has_command_substitution and not parsed.nested_commands:
+            all_allowed = False
+
+        for seg in allow_candidates:
+            if not all_allowed:
+                break
             seg_allow = [
                 r
                 for r in cfg.rules

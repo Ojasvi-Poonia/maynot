@@ -37,6 +37,8 @@ def check_policy(
     evaluators: Mapping[AgentName, AgentEvaluator] | None = None,
 ) -> CheckReport:
     """Evaluate every rule and target in *policy* against *repo*."""
+    if agents is not None and len(agents) == 0:
+        raise ValueError("agents must not be empty when explicitly specified")
     opts = options or EvalOptions()
     eval_map = _merge_evaluators(evaluators)
     default_selected = resolve_agents(repo, agents or policy.agents, eval_map)
@@ -100,6 +102,8 @@ def explain_action(
     evaluators: Mapping[AgentName, AgentEvaluator] | None = None,
 ) -> ExplainReport:
     """Explain how every selected agent handles a single action in *repo*."""
+    if agents is not None and len(agents) == 0:
+        raise ValueError("agents must not be empty when explicitly specified")
     opts = options or EvalOptions()
     eval_map = _merge_evaluators(evaluators)
     selected = resolve_agents(repo, agents, eval_map)

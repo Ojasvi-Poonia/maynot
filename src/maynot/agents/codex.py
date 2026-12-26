@@ -55,6 +55,7 @@ _EXTERNAL_CAVEAT = (
 )
 
 _DECISION_RANK = {"allow": 1, "prompt": 2, "forbidden": 3}
+_MAX_CODEX_FILE_BYTES = 2 * 1024 * 1024
 _VALID_CODEX_DECISIONS = frozenset(_DECISION_RANK)
 _KNOWN_APPROVAL_POLICIES = frozenset({"on-request", "never", "untrusted", "on-failure"})
 _KNOWN_SANDBOX_MODES = frozenset({"read-only", "workspace-write", "danger-full-access"})
@@ -215,6 +216,12 @@ def parse_codex_rules_files(
 
     for path, rel in rule_files:
         try:
+            if path.stat().st_size > _MAX_CODEX_FILE_BYTES:
+                raise CodexRulesError(
+                    rel,
+                    1,
+                    f"Rules file exceeds {_MAX_CODEX_FILE_BYTES} byte size limit",
+                )
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
             raise CodexRulesError(rel, 1, f"Could not read rules file: {exc}") from exc
@@ -223,6 +230,10 @@ def parse_codex_rules_files(
             tree = ast.parse(text, filename=rel, mode="exec")
         except SyntaxError as exc:
             raise CodexRulesError(rel, exc.lineno or 1, f"Syntax error: {exc.msg}") from exc
+        except (RecursionError, MemoryError) as exc:
+            raise CodexRulesError(
+                rel, 1, f"Rules file exceeds safe parser complexity limits: {exc}"
+            ) from exc
 
         for stmt in tree.body:
             if not isinstance(stmt, ast.Expr) or not isinstance(stmt.value, ast.Call):
@@ -552,6 +563,20 @@ def _load_codex_config(repo: Path) -> _CodexConfig:
         )
 
     try:
+        if cfg_path.stat().st_size > _MAX_CODEX_FILE_BYTES:
+            return _CodexConfig(
+                approval_policy=None,
+                sandbox_mode=None,
+                has_config_toml=True,
+                has_hooks=has_hooks,
+                config_error=Evidence(
+                    file=".codex/config.toml",
+                    location="",
+                    rule_text="",
+                    detail=f".codex/config.toml exceeds {_MAX_CODEX_FILE_BYTES} byte size limit.",
+                ),
+                warnings=(),
+            )
         data = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
         return _CodexConfig(
