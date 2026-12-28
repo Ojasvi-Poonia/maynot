@@ -6,11 +6,13 @@
 
 [![CI](https://github.com/Ojasvi-Poonia/maynot/actions/workflows/ci.yml/badge.svg)](https://github.com/Ojasvi-Poonia/maynot/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Ojasvi-Poonia/maynot)](https://github.com/Ojasvi-Poonia/maynot/releases/latest)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](pyproject.toml)
-[![Dependencies: zero](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](pyproject.toml)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://github.com/Ojasvi-Poonia/maynot/blob/main/pyproject.toml)
+[![Dependencies: zero](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](https://github.com/Ojasvi-Poonia/maynot/blob/main/pyproject.toml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](https://github.com/Ojasvi-Poonia/maynot/blob/main/LICENSE)
 
 [Quick start](#quick-start) · [How it works](#how-it-works) · [CLI reference](#cli-reference) · [GitHub Actions](#github-actions-and-sarif) · [Supported agents](#supported-agents-and-provenance) · [Limits](#safety-guarantees-and-limits)
+
+<img src="https://raw.githubusercontent.com/Ojasvi-Poonia/maynot/main/docs/demo.gif" width="760" alt="maynot check fails because a Write(./.env) deny rule never matches in Claude Code, then passes once the rule is changed to Edit(./.env)">
 
 </div>
 
@@ -57,14 +59,18 @@ flowchart LR
 
 ## Installation
 
-`maynot` requires Python 3.11 or newer and uses only the Python standard library (`dependencies = []` in [pyproject.toml](pyproject.toml)). It is not published to PyPI yet; install from GitHub or a local checkout.
+`maynot` requires Python 3.11 or newer and uses only the Python standard library (`dependencies = []` in [pyproject.toml](https://github.com/Ojasvi-Poonia/maynot/blob/main/pyproject.toml)). Run it without installing:
 
 ```bash
-# Install globally as a CLI tool with uv (pinned to v0.1.0)
-uv tool install git+https://github.com/Ojasvi-Poonia/maynot.git@v0.1.0
+uvx maynot explain "git push --force origin main"
+```
 
-# Or install with pip
-pip install git+https://github.com/Ojasvi-Poonia/maynot.git@v0.1.0
+Or install it:
+
+```bash
+uv tool install maynot
+# or
+pip install maynot
 ```
 
 From a local clone:
@@ -98,7 +104,7 @@ expect = "deny"
 
 ### 2. Explain a single command or file access
 
-`maynot explain` works without a `maynot.toml`. Run it against the benchmark repository shipped in [tests/fixtures/step0_repo](tests/fixtures/step0_repo):
+`maynot explain` works without a `maynot.toml`. Run it against the benchmark repository shipped in [tests/fixtures/step0_repo](https://github.com/Ojasvi-Poonia/maynot/tree/main/tests/fixtures/step0_repo):
 
 ```bash
 uv run maynot explain "git push --force origin main" --repo tests/fixtures/step0_repo
@@ -192,7 +198,7 @@ uv run maynot explain "git push --force origin main" --repo tests/fixtures/step0
 {
   "schema_version": 1,
   "tool": "maynot",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "command": "explain",
   "repo": "/path/to/maynot/tests/fixtures/step0_repo",
   "kind": "command",
@@ -248,7 +254,7 @@ Result: FAILED — 30 checks, 13 failed, 4 unknown.
 Scope: Only the listed commands and paths were checked; permission rules match literal patterns and do not prove that an action is impossible.
 ```
 
-Run `maynot check` against this repository itself (which checks its own [maynot.toml](maynot.toml), [.claude/settings.json](.claude/settings.json), [.codex/](.codex/config.toml), and [.gemini/](.gemini/settings.json)):
+Run `maynot check` against this repository itself (which checks its own [maynot.toml](https://github.com/Ojasvi-Poonia/maynot/blob/main/maynot.toml), [.claude/settings.json](https://github.com/Ojasvi-Poonia/maynot/blob/main/.claude/settings.json), [.codex/](https://github.com/Ojasvi-Poonia/maynot/blob/main/.codex/config.toml), and [.gemini/](https://github.com/Ojasvi-Poonia/maynot/blob/main/.gemini/settings.json)):
 
 ```bash
 uv run maynot check
@@ -337,7 +343,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install maynot
-        run: pip install git+https://github.com/Ojasvi-Poonia/maynot.git@v0.1.0
+        run: pip install maynot==0.1.1
       - name: Check AI agent permissions
         run: maynot check --format sarif > maynot.sarif
       - name: Upload SARIF
@@ -357,20 +363,20 @@ Every verdict carries a provenance label: `from the agent` when produced by the 
 
 | Agent | Repository files inspected | Engine and provenance | Baseline version and docs date | Conformance suite |
 |---|---|---|---|---|
-| Claude Code | `.claude/settings.json`, `.claude/settings.local.json` | Static model (`from our model`; no offline rule-check CLI exists) | `v2.1.332` (docs `2026-12-26`) | 76 doc-linked cases ([test_claude.py](tests/test_claude.py)) |
-| OpenAI Codex | `.codex/config.toml`, `.codex/rules/*.rules`, `.codex/hooks.json` | Native `codex execpolicy check --resolve-host-executables` (`from the agent`); AST Starlark fallback (`from our model`) when `codex` is absent or `--no-native-codex` is passed | `codex-cli 0.180.0` / `rust-v0.180.0` (`2026-12-26`) | 67 doc-linked cases ([test_codex.py](tests/test_codex.py)) + 64 live CLI parity cases run when `codex` is installed ([test_codex_parity.py](tests/test_codex_parity.py)) |
-| Gemini CLI | `.gemini/settings.json`, `.gemini/policies/*.toml`, plus `--gemini-policy-dir` | Static model of `PolicyEngine`, `stableStringify`, RE2/`NESTED_QUANTIFIER`, and `#18186` (`from our model`; no offline policy-check CLI exists) | `v0.74.1` (source and docs `2026-12-26`) | 67 doc-linked cases ([test_gemini.py](tests/test_gemini.py)) |
+| Claude Code | `.claude/settings.json`, `.claude/settings.local.json` | Static model (`from our model`; no offline rule-check CLI exists) | `v2.1.332` (docs `2026-12-26`) | 76 doc-linked cases ([test_claude.py](https://github.com/Ojasvi-Poonia/maynot/blob/main/tests/test_claude.py)) |
+| OpenAI Codex | `.codex/config.toml`, `.codex/rules/*.rules`, `.codex/hooks.json` | Native `codex execpolicy check --resolve-host-executables` (`from the agent`); AST Starlark fallback (`from our model`) when `codex` is absent or `--no-native-codex` is passed | `codex-cli 0.180.0` / `rust-v0.180.0` (`2026-12-26`) | 67 doc-linked cases ([test_codex.py](https://github.com/Ojasvi-Poonia/maynot/blob/main/tests/test_codex.py)) + 64 live CLI parity cases run when `codex` is installed ([test_codex_parity.py](https://github.com/Ojasvi-Poonia/maynot/blob/main/tests/test_codex_parity.py)) |
+| Gemini CLI | `.gemini/settings.json`, `.gemini/policies/*.toml`, plus `--gemini-policy-dir` | Static model of `PolicyEngine`, `stableStringify`, RE2/`NESTED_QUANTIFIER`, and `#18186` (`from our model`; no offline policy-check CLI exists) | `v0.74.1` (source and docs `2026-12-26`) | 67 doc-linked cases ([test_gemini.py](https://github.com/Ojasvi-Poonia/maynot/blob/main/tests/test_gemini.py)) |
 
 ## How maynot compares
 
-Before writing `maynot`, we ran three existing tools offline against the 10-rule, 3-agent benchmark repository in [tests/fixtures/step0_repo](tests/fixtures/step0_repo) (30 agent verdicts total). Full command logs and source citations are in [docs/gap.md](docs/gap.md).
+Before writing `maynot`, we ran three existing tools offline against the 10-rule, 3-agent benchmark repository in [tests/fixtures/step0_repo](https://github.com/Ojasvi-Poonia/maynot/tree/main/tests/fixtures/step0_repo) (30 agent verdicts total). Full command logs and source citations are in [docs/gap.md](https://github.com/Ojasvi-Poonia/maynot/blob/main/docs/gap.md).
 
 | Tool | Audits existing configs without replacing? | Uses `codex execpolicy check`? | Result on `step0_repo` (30 verdicts) | SARIF |
 |---|---|---|---|---|
 | `agent-fence-permits` v0.2.0 | No (requires `policy.yaml`; reads generated paths instead of existing `.rules`/`.toml`) | No | False `DENY` on Gemini despite `#18186`; missed existing `.codex/rules/default.rules` | No |
 | `RuleWitness` v0.4.0-rc.4 | Claude Code only | No | `0/10` on full repo (`Read`/`Write`/`Edit` poisoned all rules to `UNKNOWN`; `5/8` on Bash-only copy); no Codex or Gemini evaluation | No |
 | `policyascode` v0.7.0 | No (tests `POLICY.md` only) | No | `init` dropped 9 of 11 Claude rules; ignored Codex rules; no Gemini support | No |
-| `maynot` v0.1.0 | Yes | Yes (with AST fallback) | `30/30` matching hand-worked ground truth or honest `unknown` ([test_step0_repo.py](tests/test_step0_repo.py)) | Yes |
+| `maynot` v0.1.0 | Yes | Yes (with AST fallback) | `30/30` matching hand-worked ground truth or honest `unknown` ([test_step0_repo.py](https://github.com/Ojasvi-Poonia/maynot/blob/main/tests/test_step0_repo.py)) | Yes |
 
 ## Safety guarantees and limits
 
@@ -406,14 +412,14 @@ uv run maynot check
 
 | Document | Contents |
 |---|---|
-| [docs/design.md](docs/design.md) | Architecture, data types, agent evaluation semantics, and scope boundaries. |
-| [docs/gap.md](docs/gap.md) | Empirical comparison against `agent-fence-permits`, `RuleWitness`, and `policyascode`. |
-| [CHANGELOG.md](CHANGELOG.md) | Version history and release notes. |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, primary-source documentation rules, and pull request workflow. |
-| [AGENTS.md](AGENTS.md) | Contributor invariants and read-only Codex CLI review commands. |
-| [SECURITY.md](SECURITY.md) | Security design and vulnerability disclosure process. |
-| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Community standards (Contributor Covenant v2.1). |
+| [docs/design.md](https://github.com/Ojasvi-Poonia/maynot/blob/main/docs/design.md) | Architecture, data types, agent evaluation semantics, and scope boundaries. |
+| [docs/gap.md](https://github.com/Ojasvi-Poonia/maynot/blob/main/docs/gap.md) | Empirical comparison against `agent-fence-permits`, `RuleWitness`, and `policyascode`. |
+| [CHANGELOG.md](https://github.com/Ojasvi-Poonia/maynot/blob/main/CHANGELOG.md) | Version history and release notes. |
+| [CONTRIBUTING.md](https://github.com/Ojasvi-Poonia/maynot/blob/main/CONTRIBUTING.md) | Setup, primary-source documentation rules, and pull request workflow. |
+| [AGENTS.md](https://github.com/Ojasvi-Poonia/maynot/blob/main/AGENTS.md) | Contributor invariants and read-only Codex CLI review commands. |
+| [SECURITY.md](https://github.com/Ojasvi-Poonia/maynot/blob/main/SECURITY.md) | Security design and vulnerability disclosure process. |
+| [CODE_OF_CONDUCT.md](https://github.com/Ojasvi-Poonia/maynot/blob/main/CODE_OF_CONDUCT.md) | Community standards (Contributor Covenant v2.1). |
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](https://github.com/Ojasvi-Poonia/maynot/blob/main/LICENSE).
