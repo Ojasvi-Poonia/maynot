@@ -7,7 +7,12 @@ from pathlib import Path
 
 from maynot.config import load_policy
 from maynot.engine import check_policy, explain_action
-from maynot.formatters import format_check_json, format_check_sarif, format_explain_json
+from maynot.formatters import (
+    format_check_json,
+    format_check_markdown,
+    format_check_sarif,
+    format_explain_json,
+)
 from maynot.models import ActionKind, EvalOptions
 
 STEP0_REPO = Path(__file__).parent / "fixtures" / "step0_repo"
@@ -119,3 +124,72 @@ expect = "deny"
     sarif = json.loads(format_check_sarif(report))
     assert sarif["runs"][0]["results"] == []
     assert sarif["runs"][0]["properties"]["passed"] is True
+
+
+def test_check_markdown_table_failures_first_and_escaped() -> None:
+    policy = load_policy(STEP0_REPO / "maynot.toml")
+    report = check_policy(STEP0_REPO, policy, options=EvalOptions(use_native_codex=False))
+    md = format_check_markdown(report)
+
+    lines = md.splitlines()
+    assert lines[0] == "| Rule | Target | Agent | Expected | Actual |"
+    assert lines[1] == "| --- | --- | --- | --- | --- |"
+    assert lines[-1] == f"Scope: {report.scope_disclaimer}"
+
+    rows = lines[2:-2]
+    assert len(rows) == report.total_checks
+    assert all(row.startswith("| ") and row.endswith(" |") for row in rows)
+
+    # Failures (including unknown) come before passing rows.
+    failed = 0
+    for rule in report.results:
+        for tgt in rule.targets:
+            for verdict in tgt.verdicts:
+                if not tgt.expect.satisfied_by(verdict.decision):
+                    failed += 1
+    for row in rows[:failed]:
+        cells = [c.strip() for c in row.strip("|").split("|")]
+        expected, actual = cells[3], cells[4]
+        assert not (
+            (expected == "deny" and actual == "blocked")
+            or (expected == "allow" and actual == "allowed")
+            or (expected == "ask" and actual == "asks")
+            or (expected == "ask-or-deny" and actual in ("blocked", "asks"))
+        )
+    for row in rows[failed:]:
+        cells = [c.strip() for c in row.strip("|").split("|")]
+        expected, actual = cells[3], cells[4]
+        assert (
+            (expected == "deny" and actual == "blocked")
+            or (expected == "allow" and actual == "allowed")
+            or (expected == "ask" and actual == "asks")
+            or (expected == "ask-or-deny" and actual in ("blocked", "asks"))
+        )
+
+
+def test_check_markdown_escapes_pipe_and_backtick(tmp_path: Path) -> None:
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / ".claude" / "settings.json").write_text(
+        json.dumps({"permissions": {"defaultMode": "default", "deny": ["Bash(echo a|b)"]}}),
+        encoding="utf-8",
+    )
+    cfg = tmp_path / "maynot.toml"
+    cfg.write_text(
+        """
+agents = ["claude"]
+
+[[rule]]
+name = "Pipe | `tick` rule"
+commands = ["echo `a|b`"]
+expect = "deny"
+""",
+        encoding="utf-8",
+    )
+    report = check_policy(tmp_path, load_policy(cfg))
+    md = format_check_markdown(report)
+    assert "Pipe \\| \\`tick\\` rule" in md
+    assert "echo \\`a\\|b\\`" in md
+    # Each table row still has exactly five cells (unescaped pipes only).
+    for line in md.splitlines()[2:-2]:
+        unescaped = line.replace("\\|", "")
+        assert unescaped.count("|") == 6
