@@ -156,3 +156,47 @@ def test_cli_gemini_policy_dir_flag_activates_policies(
 
 def test_cli_nonexistent_repo_exits_2() -> None:
     assert main(["check", "--repo", "/nonexistent/path/for/maynot"]) == 2
+
+
+def test_cli_init_creates_config_for_detected_agents(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+    (tmp_path / ".codex").mkdir()
+    (tmp_path / ".codex" / "config.toml").write_text("", encoding="utf-8")
+
+    code = main(["init", "--repo", str(tmp_path)])
+    capsys.readouterr()
+    config_path = tmp_path / "maynot.toml"
+    assert code == 0
+    assert config_path.is_file()
+    text = config_path.read_text(encoding="utf-8")
+    assert 'agents = ["claude", "codex"]' in text
+    assert "gemini" not in text
+    assert "git push --force" in text
+    assert ".env" in text
+    assert not (tmp_path / ".gemini").exists()
+
+
+def test_cli_init_refuses_to_overwrite_existing_config(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config_path = tmp_path / "maynot.toml"
+    config_path.write_text("# existing\n", encoding="utf-8")
+
+    code = main(["init", "--repo", str(tmp_path)])
+    capsys.readouterr()
+    assert code == 2
+    assert config_path.read_text(encoding="utf-8") == "# existing\n"
+
+
+def test_cli_init_with_no_agent_config_omits_agents_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = main(["init", "--repo", str(tmp_path)])
+    capsys.readouterr()
+    assert code == 0
+    text = (tmp_path / "maynot.toml").read_text(encoding="utf-8")
+    assert "agents =" not in text
+    assert "[[rule]]" in text
