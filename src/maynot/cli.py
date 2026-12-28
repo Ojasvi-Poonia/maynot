@@ -13,6 +13,7 @@ from maynot.config import ConfigError, load_policy
 from maynot.engine import check_policy, explain_action
 from maynot.formatters import (
     format_check_json,
+    format_check_markdown,
     format_check_sarif,
     format_check_text,
     format_explain_json,
@@ -83,7 +84,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     check_p.add_argument(
         "--format",
-        choices=["text", "json", "sarif"],
+        choices=["text", "json", "sarif", "markdown"],
         default="text",
         help="Output format (default: text).",
     )
@@ -161,6 +162,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             sys.stdout.write(format_check_json(report))
         elif args.format == "sarif":
             sys.stdout.write(format_check_sarif(report))
+        elif args.format == "markdown":
+            sys.stdout.write(format_check_markdown(report))
         return 0 if report.passed else 1
 
     if args.command == "explain":
