@@ -70,6 +70,16 @@ def test_cli_check_failing_repo_exits_1_text_json_sarif(
     assert len(parsed_sarif["runs"][0]["results"]) == parsed_json["summary"]["failed_checks"]
 
 
+def test_cli_check_markdown(capsys: pytest.CaptureFixture[str]) -> None:
+    code = main(
+        ["check", "--repo", str(STEP0_REPO), "--no-native-codex", "--format", "markdown"]
+    )
+    output = capsys.readouterr().out
+    assert code == 1
+    assert output.startswith("| Rule | Target | Agent | Expected | Actual |\n")
+    assert "Scope: " in output
+
+
 def test_cli_explain_command_read_write_json(capsys: pytest.CaptureFixture[str]) -> None:
     code_cmd = main(
         [

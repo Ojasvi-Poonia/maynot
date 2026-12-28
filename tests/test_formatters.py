@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 from maynot.config import load_policy
 from maynot.engine import check_policy, explain_action
-from maynot.formatters import format_check_json, format_check_sarif, format_explain_json
+from maynot.formatters import (
+    format_check_json,
+    format_check_markdown,
+    format_check_sarif,
+    format_explain_json,
+)
 from maynot.models import ActionKind, EvalOptions
 
 STEP0_REPO = Path(__file__).parent / "fixtures" / "step0_repo"
@@ -34,6 +40,37 @@ def test_check_json_schema_and_metadata() -> None:
         assert v["model"]["agent_version"]
         assert v["model"]["docs_date"] == "2026-12-26"
         assert len(v["model"]["docs_urls"]) >= 1
+
+
+def test_check_markdown_orders_failures_first_and_escapes_cells() -> None:
+    policy = load_policy(STEP0_REPO / "maynot.toml")
+    report = check_policy(STEP0_REPO, policy, options=EvalOptions(use_native_codex=False))
+    first_rule = report.results[0]
+    first_target = first_rule.targets[0]
+    escaped_target = replace(first_target, target=f"{first_target.target} | `target`")
+    escaped_rule = replace(
+        first_rule,
+        rule_name=f"{first_rule.rule_name} | `rule`",
+        targets=(escaped_target, *first_rule.targets[1:]),
+    )
+    report = replace(
+        report,
+        results=(escaped_rule, *report.results[1:]),
+        scope_disclaimer="Scope | `limited`",
+    )
+    output = format_check_markdown(report)
+
+    assert output.startswith("| Rule | Target | Agent | Expected | Actual |\n")
+    assert "\\|" in output
+    assert "\\`" in output
+    assert output.endswith("Scope: Scope \\| \\`limited\\`\n")
+    rows = [line for line in output.splitlines() if line.startswith("| ")][2:]
+    assert rows
+    assert any("blocked" in row or "allowed" in row for row in rows)
+    failure_positions = [index for index, row in enumerate(rows) if "| deny | allowed |" in row]
+    pass_positions = [index for index, row in enumerate(rows) if "| deny | blocked |" in row]
+    assert failure_positions and pass_positions
+    assert max(failure_positions) < min(pass_positions)
 
 
 def test_explain_json_schema() -> None:
