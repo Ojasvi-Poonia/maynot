@@ -6,4 +6,4 @@ import maynot
 
 
 def test_version_defined() -> None:
-    assert maynot.__version__ == "0.1.0"
+    assert maynot.__version__ == "0.1.1"

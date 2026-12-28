@@ -5,6 +5,19 @@ All notable changes to `maynot` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-29
+
+First release on PyPI. The evaluators are unchanged from 0.1.0.
+
+### Added
+
+- Release workflow that publishes to PyPI with trusted publishing.
+- Demo at the top of the README.
+
+### Changed
+
+- README links are absolute so they also work on PyPI.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added

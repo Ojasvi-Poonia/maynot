@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "maynot"
-version = "0.1.0"
+version = "0.1.1"
 description = "Verify that what your AI coding agents may not do is actually blocked across Claude Code, Codex, and Gemini CLI."
 readme = "README.md"
 license = "Apache-2.0"
@@ -61,6 +61,10 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/maynot"]
+
+# Explicit list, so untracked local files never end up in a release.
+[tool.hatch.build.targets.sdist]
+include = ["/src/maynot", "/CHANGELOG.md"]
 
 [tool.ruff]
 target-version = "py311"
