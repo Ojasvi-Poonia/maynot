@@ -31,6 +31,7 @@ from maynot.models import (
     ModelMetadata,
     Provenance,
 )
+from maynot.paths import absolute_target_path
 from maynot.shell import extract_plain_codex_commands, tokenize_shell
 
 CODEX_DOCS_EXECPOLICY = "https://developers.openai.com/codex/exec-policy"
@@ -635,13 +636,7 @@ def _discover_rule_files(repo: Path) -> list[tuple[Path, str]]:
 
 
 def _is_inside_repo(target: str, repo: Path) -> bool:
-    expanded = os.path.expanduser(target)
-    if os.path.isabs(expanded):
-        abs_path = posixpath.normpath(expanded.replace("\\", "/"))
-    else:
-        abs_path = posixpath.normpath(
-            posixpath.join(repo.resolve().as_posix(), target.replace("\\", "/"))
-        )
+    abs_path = absolute_target_path(target, repo)
     root = repo.resolve().as_posix().rstrip("/")
     return abs_path == root or abs_path.startswith(root + "/")
 
