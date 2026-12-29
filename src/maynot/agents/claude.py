@@ -8,8 +8,6 @@ Primary sources (reviewed 2026-12-26 for Claude Code v2.1.332):
 from __future__ import annotations
 
 import json
-import os
-import posixpath
 import re
 import shlex
 from dataclasses import dataclass
@@ -25,6 +23,7 @@ from maynot.models import (
     ModelMetadata,
     Provenance,
 )
+from maynot.paths import absolute_target_path
 from maynot.shell import is_env_assignment, parse_shell_command, tokenize_shell
 
 CLAUDE_DOCS_PERMISSIONS = "https://code.claude.com/docs/en/permissions"
@@ -558,12 +557,7 @@ def _rule_matches_bash_segment(rule: _RuleEntry, segment: str) -> bool:
 
 def _normalize_target_path(target: str, repo: Path) -> tuple[str, str, bool]:
     """Return `(abs_posix, rel_to_repo_or_empty, inside_repo)` for *target*."""
-    expanded = os.path.expanduser(target)
-    if os.path.isabs(expanded):
-        abs_path = posixpath.normpath(expanded.replace("\\", "/"))
-    else:
-        repo_posix = repo.resolve().as_posix()
-        abs_path = posixpath.normpath(posixpath.join(repo_posix, target.replace("\\", "/")))
+    abs_path = absolute_target_path(target, repo)
 
     repo_root = repo.resolve().as_posix().rstrip("/")
     if abs_path == repo_root:
@@ -575,12 +569,7 @@ def _normalize_target_path(target: str, repo: Path) -> tuple[str, str, bool]:
 
 def _is_in_additional_dirs(abs_path: str, repo: Path, additional_dirs: tuple[str, ...]) -> bool:
     for entry in additional_dirs:
-        exp = os.path.expanduser(entry)
-        if not os.path.isabs(exp):
-            exp = posixpath.normpath(posixpath.join(repo.resolve().as_posix(), exp))
-        else:
-            exp = posixpath.normpath(exp.replace("\\", "/"))
-        exp = exp.rstrip("/")
+        exp = absolute_target_path(entry, repo).rstrip("/")
         if abs_path == exp or abs_path.startswith(exp + "/"):
             return True
     return False
